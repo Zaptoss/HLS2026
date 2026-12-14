@@ -1,0 +1,49 @@
+x-hazelcast: &hazelcast
+  image: adv-lab1-hazelcast:5.4.0
+  build: .
+  environment:
+    HAZELCAST_CONFIG: counter.yaml
+    JAVA_OPTS: "-XX:ActiveProcessorCount=2 -Dcounter.write.delay.seconds=${WRITE_DELAY_SECONDS:-0}"
+  volumes:
+    - ./hazelcast/counter.yaml:/opt/hazelcast/counter.yaml:ro
+  mem_limit: 640m
+  depends_on:
+    postgres:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD-SHELL", "hz-healthcheck | awk '/\"clusterSize\":[[:space:]]*3[,}]/ && /\"clusterSafe\":[[:space:]]*true[,}]/{ready=1} END{exit !ready}'"]
+    interval: 2s
+    timeout: 3s
+    retries: 35
+
+services:
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: adv_lab1
+      POSTGRES_PASSWORD: adv_lab1
+      POSTGRES_DB: adv_lab1
+    ports:
+      - "127.0.0.1:5832:5432"
+    volumes:
+      - ./postgres/user_counter.sql:/docker-entrypoint-initdb.d/01-user-counter.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "adv_lab1", "-d", "adv_lab1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  hazelcast-1:
+    <<: *hazelcast
+    ports:
+      - "127.0.0.1:5801:5701"
+
+  hazelcast-2:
+    <<: *hazelcast
+    ports:
+      - "127.0.0.1:5802:5701"
+
+  hazelcast-3:
+    <<: *hazelcast
+    ports:
+      - "127.0.0.1:5803:5701"

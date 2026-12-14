@@ -1,0 +1,48 @@
+hazelcast:
+  cluster-name: adv-lab1
+  network:
+    port:
+      port: 5701
+      auto-increment: false
+    join:
+      auto-detection:
+        enabled: false
+      multicast:
+        enabled: false
+      tcp-ip:
+        enabled: true
+        member-list:
+          - hazelcast-1:5701
+          - hazelcast-2:5701
+          - hazelcast-3:5701
+    rest-api:
+      enabled: true
+      endpoint-groups:
+        HEALTH_CHECK:
+          enabled: true
+  jet:
+    enabled: true
+  data-connection:
+    counter-db:
+      type: JDBC
+      shared: true
+      properties:
+        jdbcUrl: jdbc:postgresql://postgres:5432/adv_lab1
+        user: adv_lab1
+        password: adv_lab1
+  map:
+    user-counters:
+      in-memory-format: BINARY
+      backup-count: 1
+      map-store:
+        enabled: true
+        class-name: com.hazelcast.mapstore.GenericMapStore
+        initial-mode: LAZY
+        write-delay-seconds: ${counter.write.delay.seconds}
+        write-coalescing: true
+        properties:
+          data-connection-ref: counter-db
+          external-name: user_counter
+          id-column: user_id
+          load-all-keys: "false"
+          single-column-as-value: "true"
