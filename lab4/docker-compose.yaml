@@ -1,0 +1,74 @@
+x-mongo: &mongo
+  image: mongo:9.0
+  network_mode: host
+
+x-mongo-healthcheck: &mongo-healthcheck
+  interval: 2s
+  timeout: 5s
+  retries: 30
+
+x-hazelcast: &hazelcast
+  image: hazelcast/hazelcast:5.4.0
+  environment:
+    HAZELCAST_CONFIG: lab3-hazelcast.yaml
+  volumes:
+    - ./hazelcast/hazelcast.yaml:/opt/hazelcast/lab3-hazelcast.yaml:ro
+  mem_limit: 768m
+
+services:
+  mongo-1:
+    <<: *mongo
+    command: ["mongod", "--replSet", "lab4", "--bind_ip", "localhost", "--port", "27017"]
+    healthcheck:
+      <<: *mongo-healthcheck
+      test: ["CMD", "mongosh", "--quiet", "--port", "27017", "--eval", "db.adminCommand({ping: 1})"]
+
+  mongo-2:
+    <<: *mongo
+    command: ["mongod", "--replSet", "lab4", "--bind_ip", "localhost", "--port", "27018"]
+    healthcheck:
+      <<: *mongo-healthcheck
+      test: ["CMD", "mongosh", "--quiet", "--port", "27018", "--eval", "db.adminCommand({ping: 1})"]
+
+  mongo-3:
+    <<: *mongo
+    command: ["mongod", "--replSet", "lab4", "--bind_ip", "localhost", "--port", "27019"]
+    healthcheck:
+      <<: *mongo-healthcheck
+      test: ["CMD", "mongosh", "--quiet", "--port", "27019", "--eval", "db.adminCommand({ping: 1})"]
+
+  mongo-init:
+    <<: *mongo
+    depends_on:
+      mongo-1: { condition: service_healthy }
+      mongo-2: { condition: service_healthy }
+      mongo-3: { condition: service_healthy }
+    volumes:
+      - ./mongo/init.js:/lab/init.js:ro
+    command: ["mongosh", "--quiet", "mongodb://localhost:27017/?directConnection=true", "/lab/init.js"]
+
+  hazelcast-1:
+    <<: *hazelcast
+    ports:
+      - "127.0.0.1:5701:5701"
+
+  hazelcast-2:
+    <<: *hazelcast
+    ports:
+      - "127.0.0.1:5702:5701"
+
+  hazelcast-3:
+    <<: *hazelcast
+    ports:
+      - "127.0.0.1:5703:5701"
+
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: lab3
+      POSTGRES_PASSWORD: lab3
+      POSTGRES_DB: lab3
+    ports:
+      - "127.0.0.1:${LAB4_POSTGRES_PORT:-5544}:5432"
+    volumes:
+      - ./postgres/user_counter.sql:/docker-entrypoint-initdb.d/01-user-counter.sql:ro

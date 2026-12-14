@@ -1,0 +1,12 @@
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS user_counter (
+    user_id INTEGER PRIMARY KEY,
+    counter INTEGER NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL DEFAULT 0
+);
+
+INSERT INTO user_counter (user_id) VALUES (1)
+ON CONFLICT (user_id) DO NOTHING;
+
+COMMIT;

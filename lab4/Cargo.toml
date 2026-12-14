@@ -1,0 +1,36 @@
+[package]
+name = "lab4"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "server"
+path = "src/bin/server.rs"
+
+[[bin]]
+name = "pg_bench"
+path = "src/bin/pg_bench.rs"
+
+[[bin]]
+name = "hz_bench"
+path = "src/bin/hz_bench.rs"
+
+[dependencies]
+anyhow = "1.0.104"
+axum = "0.8.9"
+clap = { version = "4.6.7", features = ["derive"] }
+config = "0.15.27"
+deadpool-postgres = "0.14.2"
+fs2 = "0.4.3"
+getrandom = "0.4.4"
+mongodb = "3.11"
+rand = "0.10.5"
+serde = { version = "1.0.229", features = ["derive"] }
+tokio = { version = "1.53.3", features = ["full"] }
+tokio-postgres = "0.7.19"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+[profile.release]
+debug = true
+strip = false
