@@ -1,0 +1,65 @@
+name: lab5
+
+x-cassandra: &cassandra
+  image: cassandra:6.0
+  entrypoint: [bash, /lab/entrypoint.sh]
+  environment: &cassandra-env
+    CASSANDRA_CLUSTER_NAME: lab5
+    CASSANDRA_SEEDS: 172.30.50.11
+    CASSANDRA_DC: datacenter1
+    CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+    MAX_HEAP_SIZE: 512M
+    HEAP_NEWSIZE: 128M
+    JVM_EXTRA_OPTS: -XX:ActiveProcessorCount=2
+  healthcheck:
+    test: [CMD, cqlsh, 127.0.0.1, -e, SELECT release_version FROM system.local;]
+    interval: 10s
+    timeout: 8s
+    retries: 18
+
+services:
+  cassandra-1:
+    <<: *cassandra
+    environment:
+      <<: *cassandra-env
+      CASSANDRA_LISTEN_ADDRESS: 172.30.50.11
+    networks:
+      cluster:
+        ipv4_address: 172.30.50.11
+    volumes:
+      - ./cassandra:/lab:ro
+
+  cassandra-2:
+    <<: *cassandra
+    depends_on:
+      cassandra-1:
+        condition: service_healthy
+    environment:
+      <<: *cassandra-env
+      CASSANDRA_LISTEN_ADDRESS: 172.30.50.12
+    networks:
+      cluster:
+        ipv4_address: 172.30.50.12
+    volumes:
+      - ./cassandra:/lab:ro
+
+  cassandra-3:
+    <<: *cassandra
+    depends_on:
+      cassandra-2:
+        condition: service_healthy
+    environment:
+      <<: *cassandra-env
+      CASSANDRA_LISTEN_ADDRESS: 172.30.50.13
+    networks:
+      cluster:
+        ipv4_address: 172.30.50.13
+    volumes:
+      - ./cassandra:/lab:ro
+
+networks:
+  cluster:
+    name: lab5-cluster
+    ipam:
+      config:
+        - subnet: 172.30.50.0/24
