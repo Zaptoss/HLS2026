@@ -1,0 +1,33 @@
+x-hazelcast: &hazelcast
+  image: hazelcast/hazelcast:5.4.0
+  environment:
+    HAZELCAST_CONFIG: lab3-hazelcast.yaml
+  volumes:
+    - ./hazelcast/hazelcast.yaml:/opt/hazelcast/lab3-hazelcast.yaml:ro
+
+services:
+  hazelcast-1:
+    <<: *hazelcast
+    ports:
+      - "127.0.0.1:5701:5701"
+
+  hazelcast-2:
+    <<: *hazelcast
+    ports:
+      - "127.0.0.1:5702:5701"
+
+  hazelcast-3:
+    <<: *hazelcast
+    ports:
+      - "127.0.0.1:5703:5701"
+
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: lab3
+      POSTGRES_PASSWORD: lab3
+      POSTGRES_DB: lab3
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ./postgres/user_counter.sql:/docker-entrypoint-initdb.d/01-user-counter.sql:ro

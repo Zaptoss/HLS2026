@@ -1,0 +1,21 @@
+hazelcast:
+  cluster-name: lab3
+  network:
+    port:
+      port: 5701
+      auto-increment: false
+    join:
+      auto-detection:
+        enabled: false
+      multicast:
+        enabled: false
+      tcp-ip:
+        enabled: true
+        member-list:
+          - hazelcast-1:5701
+          - hazelcast-2:5701
+          - hazelcast-3:5701
+  cp-subsystem:
+    cp-member-count: 3
+    group-size: 3
+    fail-on-indeterminate-operation-state: true
