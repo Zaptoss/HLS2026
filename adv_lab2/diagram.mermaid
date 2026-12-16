@@ -1,0 +1,60 @@
+sequenceDiagram
+    participant C as Coordinator (Worker)
+    participant A as PostgreSQL A
+    participant B as Target B (PP / PM)
+
+    Note over C,B: Initial state: A = 1000000, B = 0
+
+    C->>A: next_unit(worker_id, ACK = NULL)
+
+    rect rgb(225, 235, 250)
+        Note over A: Atomic transaction
+        A->>A: balance -= 1
+        A->>A: last_sequence = 1
+        A->>A: pending = true
+    end
+
+    A-->>C: sequence = 1
+    C->>B: credit(worker_id, sequence = 1)
+
+    rect rgb(225, 245, 230)
+        Note over B: Atomic operation
+        B->>B: Verify previous sequence = 0
+        B->>B: balance += 1
+        B->>B: sequence = 1
+    end
+
+    B-->>C: Success
+    C->>C: ACK = 1
+
+    C->>A: next_unit(worker_id, ACK = 1)
+
+    rect rgb(225, 235, 250)
+        Note over A: Acknowledge and create next transfer
+        A->>A: balance -= 1
+        A->>A: last_sequence = 2
+        A->>A: pending = true
+    end
+
+    A-->>C: sequence = 2
+    C->>B: credit(worker_id, sequence = 2)
+    B->>B: balance += 1, sequence = 2
+
+    Note over C: SIGKILL before ACK
+
+    Note over C: Restart, ACK = NULL
+
+    C->>A: next_unit(worker_id, ACK = NULL)
+    A-->>C: Existing sequence = 2
+
+    Note over A: No additional debit
+
+    C->>B: credit(worker_id, sequence = 2)
+    B->>B: Verify stored sequence >= 2
+
+    Note over B: No additional credit
+
+    B-->>C: Success (already credited)
+    C->>C: ACK = 2
+
+    Note over C,B: Continue until all units are transferred
