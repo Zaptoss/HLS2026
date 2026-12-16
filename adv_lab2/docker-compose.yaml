@@ -1,0 +1,97 @@
+name: adv-lab2-unit
+
+x-postgres: &postgres
+  image: postgres:19
+  command: [postgres, -c, max_wal_size=256MB, -c, min_wal_size=64MB]
+  environment:
+    POSTGRES_USER: transfer
+    POSTGRES_PASSWORD: transfer
+    POSTGRES_DB: transfer
+  healthcheck:
+    test: [CMD, pg_isready, -h, 127.0.0.1, -U, transfer, -d, transfer]
+    interval: 1s
+    timeout: 3s
+    retries: 60
+  depends_on:
+    ramkeeper: {condition: service_started}
+
+x-app: &app
+  image: adv-lab2-app:local
+  environment:
+    SOURCE_URL: postgres://transfer:transfer@source/transfer
+    TARGET_POSTGRES_URL: postgres://transfer:transfer@target-pp/transfer
+    TARGET_MONGO_URL: mongodb://target-pm:27017/?replicaSet=transfer
+    LAB_PROJECT: ${COMPOSE_PROJECT_NAME:-adv-lab2-unit}
+
+services:
+  ramkeeper:
+    image: postgres:19
+    entrypoint: [sleep, infinity]
+    # This also avoids an unused anonymous volume from the Postgres image.
+    tmpfs: [/var/lib/postgresql]
+    volumes:
+      - source-data:/ram/source
+      - pp-data:/ram/pp
+      - pm-data:/ram/pm
+
+  source:
+    <<: *postgres
+    volumes:
+      - source-data:/var/lib/postgresql
+      - ./schema/source.sql:/docker-entrypoint-initdb.d/01-source.sql:ro
+
+  target-pp:
+    <<: *postgres
+    volumes:
+      - pp-data:/var/lib/postgresql
+      - ./schema/target.sql:/docker-entrypoint-initdb.d/01-target.sql:ro
+
+  target-pm:
+    image: mongo:9.0
+    command: [mongod, --replSet, transfer, --bind_ip_all, --wiredTigerCacheSizeGB, '0.5']
+    volumes:
+      - pm-data:/data/db
+    tmpfs: [/data/configdb]
+    healthcheck:
+      test: [CMD, mongosh, --quiet, --eval, 'if (db.adminCommand({ping: 1}).ok !== 1) quit(1)']
+      interval: 1s
+      timeout: 5s
+      retries: 60
+    depends_on:
+      ramkeeper: {condition: service_started}
+
+  mongo-init:
+    image: mongo:9.0
+    depends_on:
+      target-pm: {condition: service_healthy}
+    volumes:
+      - ./mongo-init.js:/lab/mongo-init.js:ro
+    entrypoint: [mongosh, --quiet, 'mongodb://target-pm:27017/?directConnection=true', /lab/mongo-init.js]
+
+  coordinator:
+    <<: *app
+    build: .
+    entrypoint: [load-run.sh, coordinator]
+    volumes:
+      - run-config:/run/adv-lab2:ro
+
+  benchmark:
+    <<: *app
+    entrypoint: [load-run.sh, benchmark]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./results:/results
+      - run-config:/run/adv-lab2
+    profiles: [tools]
+
+volumes:
+  run-config:
+  source-data:
+    driver: local
+    driver_opts: {type: tmpfs, device: tmpfs, o: 'size=1g,mode=1777'}
+  pp-data:
+    driver: local
+    driver_opts: {type: tmpfs, device: tmpfs, o: 'size=1g,mode=1777'}
+  pm-data:
+    driver: local
+    driver_opts: {type: tmpfs, device: tmpfs, o: 'size=2g,mode=1777'}

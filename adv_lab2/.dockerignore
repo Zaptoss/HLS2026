@@ -1,0 +1,6 @@
+*
+!load-run.sh
+!target/
+!target/release/
+!target/release/coordinator
+!target/release/benchmark
